@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Room Drawing Tool - Stage 4</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 20px;
+      color: #1e293b;
+    }
+
+    /* ----- Header banner ----- */
+    .hero {
+      max-width: 1000px;
+      margin: 0 auto 20px auto;
+      padding: 28px 24px;
+      border-radius: 14px;
+      color: white;
+      background: linear-gradient(135deg, #0f4c81, #1d7bbf);
+    }
+    .hero h1 { margin: 0 0 6px 0; font-size: 26px; }
+    .hero p { margin: 0; font-size: 15px; opacity: 0.9; }
+
+    /* ----- Layout: one column on phone, two columns on laptop ----- */
+    .layout {
+      max-width: 1000px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .column { display: flex; flex-direction: column; gap: 20px; }
+    @media (min-width: 900px) {
+      .layout { grid-template-columns: 1fr 1fr; align-items: start; }
+      .full { grid-column: 1 / -1; }
+    }
+
+    .card {
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    h2 { font-size: 17px; margin: 0; color: #0f4c81; }
+    label { display: block; margin-top: 14px; font-weight: bold; font-size: 14px; }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    input:focus { outline: 2px solid #1d7bbf; border-color: #1d7bbf; }
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 12px;
+      background: #0f4c81;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover { background: #0b3a63; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-row button { flex: 1; min-width: 130px; width: auto; margin-top: 12px; font-size: 14px; }
+    .secondary { background: #475569; }
+    .secondary:hover { background: #334155; }
+    .error { color: #b91c1c; margin-top: 14px; font-size: 14px; }
+
+    canvas {
+      width: 100%;
+      max-width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f1f5f9; }
+    td button {
+      width: auto;
+      margin: 0;
+      padding: 6px 10px;
+      font-size: 13px;
+      background: #b91c1c;
+    }
+    td button:hover { background: #991b1b; }
+
+    .result-row { padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+    .result-row:last-child { border-bottom: none; }
+    .result-value { font-size: 18px; font-weight: bold; color: #0f4c81; }
+    .formula { font-size: 13px; color: #64748b; }
+
+    .assumptions ul { margin: 10px 0 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    .note { font-size: 12px; color: #64748b; text-align: center; max-width: 1000px; margin: 20px auto 0 auto; }
+  </style>
+</head>
+<body>
+
+  <div class="hero">
+    <h1>Room Drawing Tool</h1>
+    <p>Sketch a plot, place rooms to scale and see the areas instantly.</p>
+  </div>
+
+  <div class="layout">
+
+    <!-- LEFT COLUMN: INPUTS -->
+    <div class="column">
+
+      <div class="card">
+        <h2>1. Plot (your inputs)</h2>
+
+        <label for="plotLengthBox">Plot length (m)</label>
+        <input type="number" id="plotLengthBox" value="12" step="any">
+
+        <label for="plotWidthBox">Plot width (m)</label>
+        <input type="number" id="plotWidthBox" value="10" step="any">
+
+        <button onclick="setPlot()">Set Plot</button>
+        <div class="error" id="plotError"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Add a room (your inputs)</h2>
+
+        <label for="roomName">Room name</label>
+        <input type="text" id="roomName" value="Bedroom">
+
+        <label for="roomLengthBox">Room length (m)</label>
+        <input type="number" id="roomLengthBox" value="4" step="any">
+
+        <label for="roomWidthBox">Room width (m)</label>
+        <input type="number" id="roomWidthBox" value="3" step="any">
+
+        <label for="leftGapBox">Distance from LEFT edge of plot (m)</label>
+        <input type="number" id="leftGapBox" value="0" step="any">
+
+        <label for="topGapBox">Distance from TOP edge of plot (m)</label>
+        <input type="number" id="topGapBox" value="0" step="any">
+
+        <button onclick="addRoom()">Add Room</button>
+        <div class="error" id="roomError"></div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: DRAWING AND RESULTS -->
+    <div class="column">
+
+      <div class="card">
+        <h2>Drawing (to scale)</h2>
+        <canvas id="drawing" width="500" height="400" style="margin-top:12px;"></canvas>
+        <div class="btn-row">
+          <button class="secondary" onclick="loadExample()">Load example plan</button>
+          <button class="secondary" onclick="clearRooms()">Clear all rooms</button>
+          <button onclick="downloadPng()">Download PNG</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Rooms and calculated results</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Room</th>
+                <th>Size (m)</th>
+                <th>Area (m²)</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="roomTableBody"></tbody>
+          </table>
+        </div>
+        <div class="formula" style="margin-top:6px;">Room area formula: Room length × Room width</div>
+
+        <div class="result-row" style="margin-top:14px;">
+          <div>Plot area</div>
+          <div class="result-value" id="plotAreaText"></div>
+          <div class="formula">Formula: Plot length × Plot width</div>
+        </div>
+
+        <div class="result-row">
+          <div>Total area of all rooms</div>
+          <div class="result-value" id="totalRoomAreaText"></div>
+          <div class="formula">Formula: Sum of all room areas</div>
+        </div>
+
+        <div class="result-row">
+          <div>Open (unbuilt) area of plot</div>
+          <div class="result-value" id="openAreaText"></div>
+          <div class="formula">Formula: Plot area − Total area of all rooms</div>
+        </div>
+
+        <div class="result-row">
+          <div>Rooms area as % of plot area</div>
+          <div class="result-value" id="percentText"></div>
+          <div class="formula">Formula: (Total area of all rooms ÷ Plot area) × 100</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FULL WIDTH: ASSUMPTIONS -->
+    <div class="card full assumptions">
+      <h2>Assumptions and limitations</h2>
+      <ul>
+        <li>All sizes and distances are typed by you, in metres. Nothing is assumed from any code or bylaw.</li>
+        <li>Every room is a simple rectangle. Its length and width are used exactly as you type them.</li>
+        <li>Wall thickness, doors, windows, staircases and columns are not considered.</li>
+        <li>Distances are measured from the top-left corner of the plot to the top-left corner of the room.</li>
+        <li>Building bylaws, setbacks and permitted coverage are not checked.</li>
+        <li>The drawing is a schematic sketch. It is not an approved architectural or structural drawing.</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <p class="note">
+    Educational tool for learning and practice. It is not a certified engineering document.
+  </p>
+
+  <script>
+    // ---------- THE APP'S MEMORY ----------
+    var canvas = document.getElementById("drawing");
+    var pen = canvas.getContext("2d");
+
+    var plotLength = 12;   // current plot size in metres
+    var plotWidth = 10;
+    var rooms = [];        // the room register (a list). Each room is one row.
+    var colours = ["#e0f2fe", "#dcfce7", "#fef9c3", "#fce7f3", "#ede9fe", "#ffedd5"];
+
+    // ---------- SET PLOT ----------
+    function setPlot() {
+      var newLength = parseFloat(document.getElementById("plotLengthBox").value);
+      var newWidth = parseFloat(document.getElementById("plotWidthBox").value);
+      var errorBox = document.getElementById("plotError");
+      errorBox.innerText = "";
+
+      if (isNaN(newLength) || isNaN(newWidth)) {
+        errorBox.innerText = "Please fill in plot length and width with numbers.";
+        return;
+      }
+      if (newLength <= 0 || newWidth <= 0) {
+        errorBox.innerText = "Plot length and width must be greater than zero.";
+        return;
+      }
+
+      // Every room already added must still fit in the new plot
+      for (var i = 0; i < rooms.length; i++) {
+        var r = rooms[i];
+        if (r.left + r.length > newLength || r.top + r.width > newWidth) {
+          errorBox.innerText = "The room '" + r.name + "' would go outside this new plot. " +
+                               "Make the plot bigger or remove that room first.";
+          return;
+        }
+      }
+
+      plotLength = newLength;
+      plotWidth = newWidth;
+      refresh();
+    }
+
+    // ---------- ADD ROOM ----------
+    function addRoom() {
+      var name = document.getElementById("roomName").value.trim();
+      var length = parseFloat(document.getElementById("roomLengthBox").value);
+      var width = parseFloat(document.getElementById("roomWidthBox").value);
+      var left = parseFloat(document.getElementById("leftGapBox").value);
+      var top = parseFloat(document.getElementById("topGapBox").value);
+      var errorBox = document.getElementById("roomError");
+      errorBox.innerText = "";
+
+      if (name === "") {
+        errorBox.innerText = "Please type a room name.";
+        return;
+      }
+      if (isNaN(length) || isNaN(width) || isNaN(left) || isNaN(top)) {
+        errorBox.innerText = "Please fill in all the number boxes with numbers.";
+        return;
+      }
+      if (length <= 0 || width <= 0) {
+        errorBox.innerText = "Room length and width must be greater than zero.";
+        return;
+      }
+      if (left < 0 || top < 0) {
+        errorBox.innerText = "Distances from the plot edges cannot be negative.";
+        return;
+      }
+      if (left + length > plotLength) {
+        errorBox.innerText = "This room goes outside the plot on the right side.";
+        return;
+      }
+      if (top + width > plotWidth) {
+        errorBox.innerText = "This room goes outside the plot on the bottom side.";
+        return;
+      }
+
+      // Overlap check (rooms may touch walls, but not share floor space)
+      for (var i = 0; i < rooms.length; i++) {
+        var other = rooms[i];
+        var overlapsSideways = left < other.left + other.length && left + length > other.left;
+        var overlapsUpDown = top < other.top + other.width && top + width > other.top;
+        if (overlapsSideways && overlapsUpDown) {
+          errorBox.innerText = "This room overlaps with '" + other.name +
+                               "'. Change its position or size.";
+          return;
+        }
+      }
+
+      rooms.push({ name: name, length: length, width: width, left: left, top: top });
+      refresh();
+    }
+
+    // ---------- REMOVE ONE ROOM ----------
+    function removeRoom(index) {
+      rooms.splice(index, 1);
+      refresh();
+    }
+
+    // ---------- NEW IN STAGE 4: EXAMPLE, CLEAR, DOWNLOAD ----------
+    function loadExample() {
+      plotLength = 12;
+      plotWidth = 10;
+      document.getElementById("plotLengthBox").value = 12;
+      document.getElementById("plotWidthBox").value = 10;
+      rooms = [
+        { name: "Bedroom", length: 4, width: 3, left: 0, top: 0 },
+        { name: "Kitchen", length: 3, width: 3, left: 4, top: 0 },
+        { name: "Hall",    length: 7, width: 4, left: 0, top: 3 }
+      ];
+      document.getElementById("plotError").innerText = "";
+      document.getElementById("roomError").innerText = "";
+      refresh();
+    }
+
+    function clearRooms() {
+      rooms = [];
+      document.getElementById("roomError").innerText = "";
+      refresh();
+    }
+
+    function downloadPng() {
+      var link = document.createElement("a");
+      link.download = "room-plan.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    // ---------- REFRESH EVERYTHING ----------
+    function refresh() {
+      drawPlan();
+      updateTable();
+      updateTotals();
+    }
+
+    // ---------- DRAW ----------
+    function drawPlan() {
+      var margin = 70;
+      var scaleX = (canvas.width - 2 * margin) / plotLength;
+      var scaleY = (canvas.height - 2 * margin) / plotWidth;
+      var scale = Math.min(scaleX, scaleY);
+
+      var plotPixelW = plotLength * scale;
+      var plotPixelH = plotWidth * scale;
+      var plotX = (canvas.width - plotPixelW) / 2;
+      var plotY = (canvas.height - plotPixelH) / 2;
+
+      // White background (so the downloaded PNG is not transparent)
+      pen.fillStyle = "#ffffff";
+      pen.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Plot
+      pen.fillStyle = "#f8fafc";
+      pen.fillRect(plotX, plotY, plotPixelW, plotPixelH);
+
+      // Grid lines (1 m apart if there is enough space, otherwise 5 m apart)
+      var gridStep = 1;
+      if (scale < 20) { gridStep = 5; }
+      pen.lineWidth = 1;
+      pen.strokeStyle = "#e2e8f0";
+      for (var gx = 0; gx <= plotLength; gx = gx + gridStep) {
+        pen.beginPath();
+        pen.moveTo(plotX + gx * scale, plotY);
+        pen.lineTo(plotX + gx * scale, plotY + plotPixelH);
+        pen.stroke();
+      }
+      for (var gy = 0; gy <= plotWidth; gy = gy + gridStep) {
+        pen.beginPath();
+        pen.moveTo(plotX, plotY + gy * scale);
+        pen.lineTo(plotX + plotPixelW, plotY + gy * scale);
+        pen.stroke();
+      }
+
+      // Plot boundary (dashed)
+      pen.lineWidth = 2;
+      pen.strokeStyle = "#475569";
+      pen.setLineDash([8, 5]);
+      pen.strokeRect(plotX, plotY, plotPixelW, plotPixelH);
+      pen.setLineDash([]);
+
+      // Plot labels
+      pen.fillStyle = "#1e293b";
+      pen.font = "15px Arial";
+      pen.textAlign = "center";
+      pen.fillText("Plot: " + plotLength + " m", plotX + plotPixelW / 2, plotY - 15);
+      pen.save();
+      pen.translate(plotX - 15, plotY + plotPixelH / 2);
+      pen.rotate(-Math.PI / 2);
+      pen.fillText("Plot: " + plotWidth + " m", 0, 0);
+      pen.restore();
+
+      // Grid note at the bottom
+      pen.fillStyle = "#64748b";
+      pen.font = "12px Arial";
+      pen.fillText("Grid spacing: " + gridStep + " m", canvas.width / 2, canvas.height - 12);
+
+      // Every room in the register
+      for (var i = 0; i < rooms.length; i++) {
+        var r = rooms[i];
+        var x = plotX + r.left * scale;
+        var y = plotY + r.top * scale;
+        var w = r.length * scale;
+        var h = r.width * scale;
+
+        pen.fillStyle = colours[i % colours.length];
+        pen.fillRect(x, y, w, h);
+        pen.lineWidth = 2;
+        pen.strokeStyle = "#0f4c81";
+        pen.strokeRect(x, y, w, h);
+
+        pen.fillStyle = "#1e293b";
+        pen.font = "13px Arial";
+        pen.textAlign = "center";
+        pen.fillText(r.name, x + w / 2, y + h / 2 - 3);
+        pen.fillText((r.length * r.width).toFixed(2) + " m²", x + w / 2, y + h / 2 + 13);
+      }
+    }
+
+    // ---------- TABLE ----------
+    function updateTable() {
+      var body = document.getElementById("roomTableBody");
+      body.innerHTML = "";
+
+      if (rooms.length === 0) {
+        var emptyRow = document.createElement("tr");
+        var emptyCell = document.createElement("td");
+        emptyCell.colSpan = 4;
+        emptyCell.innerText = "No rooms added yet.";
+        emptyRow.appendChild(emptyCell);
+        body.appendChild(emptyRow);
+        return;
+      }
+
+      rooms.forEach(function (r, index) {
+        var row = document.createElement("tr");
+
+        var nameCell = document.createElement("td");
+        nameCell.innerText = r.name;
+
+        var sizeCell = document.createElement("td");
+        sizeCell.innerText = r.length + " × " + r.width;
+
+        var areaCell = document.createElement("td");
+        areaCell.innerText = (r.length * r.width).toFixed(2);
+
+        var buttonCell = document.createElement("td");
+        var removeButton = document.createElement("button");
+        removeButton.innerText = "Remove";
+        removeButton.onclick = function () { removeRoom(index); };
+        buttonCell.appendChild(removeButton);
+
+        row.appendChild(nameCell);
+        row.appendChild(sizeCell);
+        row.appendChild(areaCell);
+        row.appendChild(buttonCell);
+        body.appendChild(row);
+      });
+    }
+
+    // ---------- TOTALS ----------
+    function updateTotals() {
+      var plotArea = plotLength * plotWidth;
+      var totalRoomArea = 0;
+      for (var i = 0; i < rooms.length; i++) {
+        totalRoomArea = totalRoomArea + rooms[i].length * rooms[i].width;
+      }
+      var openArea = plotArea - totalRoomArea;
+      var percent = (totalRoomArea / plotArea) * 100;
+
+      document.getElementById("plotAreaText").innerText = plotArea.toFixed(2) + " m²";
+      document.getElementById("totalRoomAreaText").innerText = totalRoomArea.toFixed(2) + " m²";
+      document.getElementById("openAreaText").innerText = openArea.toFixed(2) + " m²";
+      document.getElementById("percentText").innerText = percent.toFixed(2) + " %";
+    }
+
+    // Show the empty plot when the page opens
+    refresh();
+  </script>
+
+</body>
+</html>
