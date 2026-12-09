@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Room Drawing Tool - Stage 4</title>
+  <title>Room Drawing Tool</title>
+
+  <!-- Stage 6: app settings -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f4c81">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -24,6 +31,17 @@
     }
     .hero h1 { margin: 0 0 6px 0; font-size: 26px; }
     .hero p { margin: 0; font-size: 15px; opacity: 0.9; }
+    .hero .install-btn {
+      display: none;
+      width: auto;
+      margin-top: 16px;
+      padding: 10px 20px;
+      background: white;
+      color: #0f4c81;
+      font-weight: bold;
+      font-size: 15px;
+    }
+    .hero .install-btn:hover { background: #e0f2fe; }
 
     /* ----- Layout: one column on phone, two columns on laptop ----- */
     .layout {
@@ -110,6 +128,7 @@
   <div class="hero">
     <h1>Room Drawing Tool</h1>
     <p>Sketch a plot, place rooms to scale and see the areas instantly.</p>
+    <button class="install-btn" id="installBtn" onclick="installApp()">Install app</button>
   </div>
 
   <div class="layout">
@@ -329,7 +348,7 @@
       refresh();
     }
 
-    // ---------- NEW IN STAGE 4: EXAMPLE, CLEAR, DOWNLOAD ----------
+    // ---------- EXAMPLE, CLEAR, DOWNLOAD ----------
     function loadExample() {
       plotLength = 12;
       plotWidth = 10;
@@ -503,6 +522,38 @@
       document.getElementById("totalRoomAreaText").innerText = totalRoomArea.toFixed(2) + " m²";
       document.getElementById("openAreaText").innerText = openArea.toFixed(2) + " m²";
       document.getElementById("percentText").innerText = percent.toFixed(2) + " %";
+    }
+
+    // ---------- STAGE 6: INSTALL AS AN APP ----------
+    var savedInstallPrompt = null;
+
+    // The browser tells us the app can be installed: show the Install button
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      savedInstallPrompt = event;
+      document.getElementById("installBtn").style.display = "inline-block";
+    });
+
+    // When the user clicks the Install button
+    function installApp() {
+      if (!savedInstallPrompt) { return; }
+      savedInstallPrompt.prompt();
+      savedInstallPrompt.userChoice.then(function () {
+        savedInstallPrompt = null;
+        document.getElementById("installBtn").style.display = "none";
+      });
+    }
+
+    // After installing, hide the button
+    window.addEventListener("appinstalled", function () {
+      document.getElementById("installBtn").style.display = "none";
+    });
+
+    // Start the offline helper (service worker)
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js");
+      });
     }
 
     // Show the empty plot when the page opens
